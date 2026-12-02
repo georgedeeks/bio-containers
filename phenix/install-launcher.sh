@@ -2,7 +2,7 @@
 # The downloaded launcher and run.slurm must be alongside this script.
 set -euo pipefail
 source_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
-install_dir="${1:-/tsl/software/testing/Phenix/2.3-6249/x86_64}"
+install_dir="${1:-/tsl/software/testing/Phenix/2.3.6249/x86_64}"
 [[ "$install_dir" == /* && -r "$install_dir/phenix.sif" ]] || {
     printf 'Pass the absolute installation directory containing phenix.sif.\n' >&2
     exit 2
@@ -25,4 +25,4 @@ for program in phenix.resolve_cryo_em phenix.python phenix.refine phenix.real_sp
     ln -s phenix-cli "$target"
 done
 printf 'Installed Phenix launchers in %s/bin\n' "$install_dir"
-printf 'Register Phenix-2.3-6249 with the site wrapper creator; see README.\n'
+printf 'Register Phenix-2.3.6249 with the site wrapper creator; see README.\n'

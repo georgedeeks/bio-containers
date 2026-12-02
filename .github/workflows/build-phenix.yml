@@ -9,6 +9,10 @@ on:
     paths: ['phenix/**', '.github/workflows/build-phenix.yml']
   workflow_dispatch:
     inputs:
+      initialize_destination:
+        description: Create an empty package marker, then require private visibility before building
+        type: boolean
+        default: false
       no_cache:
         description: Reinstall without the build cache
         type: boolean
@@ -43,9 +47,34 @@ jobs:
       contents: read
       packages: write
     env:
-      TOOL_NAME: phenix
+      TOOL_NAME: phenix-cpu
     steps:
       - uses: actions/checkout@v6
+      - name: Set image name
+        id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${TOOL_NAME}" >> "$GITHUB_OUTPUT"
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Initialise destination with an empty unlicensed image
+        if: inputs.initialize_destination == true && github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        env:
+          IMAGE_NAME: ${{ steps.image.outputs.name }}
+        run: |
+          # This context is empty: no installer, application or repository files.
+          marker_context=$(mktemp -d)
+          printf '%s\n' 'FROM scratch' 'LABEL description="Empty package marker; contains no Phenix software"' > "$marker_context/Dockerfile"
+          docker build --tag "${IMAGE_NAME}:empty-marker" "$marker_context"
+          docker push "${IMAGE_NAME}:empty-marker"
+      - name: Require an existing verified private destination
+        if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 phenix/check-package-visibility.py
       - name: Check build space
         run: |
           python3 - <<'PY'
@@ -65,9 +94,6 @@ jobs:
             exit 1
           }
           python3 phenix/download-installer.py
-      - name: Set image name
-        id: image
-        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${TOOL_NAME}" >> "$GITHUB_OUTPUT"
       - name: Build and load for testing
         env:
           IMAGE_NAME: ${{ steps.image.outputs.name }}
@@ -89,18 +115,11 @@ jobs:
           docker run --rm --network none --read-only --user 10001:10001 \
             --tmpfs /tmp:rw,exec,size=1g --workdir /tmp --env HOME=/tmp \
             "${IMAGE_NAME}:sha-${GITHUB_SHA}"
-      - name: Check destination is private or new
+      - name: Recheck destination is private before upload
         if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 phenix/check-package-visibility.py --allow-missing
-      - name: Log in to GHCR
-        if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 phenix/check-package-visibility.py
       - name: Publish privately and record exact image
         if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         env:

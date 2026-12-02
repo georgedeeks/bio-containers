@@ -7,8 +7,9 @@
 #SBATCH --mem=16G
 #SBATCH --time=02:00:00
 #SBATCH --output=%x-%j.out
-set -euo pipefail
-source /tsl/software/testing/bin/Phenix-2.3-6249
+set -eo pipefail
+source /tsl/software/testing/bin/Phenix-2.3.6249
+set -u
 cd "$SLURM_SUBMIT_DIR"
 # Supply two unmasked half maps and a sequence file. Submit from their project
 # directory under /tsl or /hpc-home. Resources are an example, not a benchmark.

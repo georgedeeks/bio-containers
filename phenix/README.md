@@ -1,8 +1,11 @@
 # Phenix 2.3-6249 — CPU command-line installation for TSL
 
-Status: **candidate — build and startup checks pending**. Official installer
-downloaded and its embedded payload checksum and length verified on 2026-12-02.
-No container build, CI run, HPC deployment or sample analysis has passed yet.
+Status: **CI installation checks passed; deployment paused for package privacy**.
+The 2026-12-02 build and offline startup tests passed, but the post-upload check
+found the original GHCR package was public. The user removed it and an authenticated
+lookup returned 404 on 2026-12-02. A new `phenix-cpu` destination will be verified
+with an empty marker before uploading licensed content. No HPC deployment or
+sample analysis has passed.
 
 ## Scope and requirements
 
@@ -65,9 +68,17 @@ build cache or image as a public artifact.
 
 The workflow adapts `templates/workflow.yml.tmpl`, retaining path triggers,
 manual runs, `linux/amd64` and an offline, read-only, arbitrary-UID test. It is
-configured to publish **only a private GHCR image**, after the offline test on
-its default branch. It rejects an existing non-private package and checks private
-visibility after the first push; new GHCR packages default to private. No build
+configured to require an **existing, verified private GHCR package** before
+downloading/building on a publishing run, and rechecks immediately before upload
+and after the first push. Missing, inaccessible and non-private packages fail
+closed. Do not upload licensed content to bootstrap a new package: first establish
+and verify a private destination using an unlicensed placeholder. For the first
+manual run, select `initialize_destination`: this uploads only an empty scratch
+image, then checks the destination before downloading the installer. If that
+check fails, no licensed image is built or uploaded. The package name is
+`ghcr.io/georgedeeks/phenix-cpu`. The original
+workflow relied on the documented private default; its post-upload check caught
+a public package on 2026-12-02. The cause has not been established. No build
 caches or image artifacts are exported. Fork PRs receive syntax checks only,
 not a container test. Downloads use repository secrets. If the default runner
 has insufficient space, `PHENIX_BUILD_RUNNER` can select an approved larger Linux
@@ -80,20 +91,21 @@ The local Mac could not build: Docker's engine was not running and only about
 
 ## Shared TSL deployment (after successful build)
 
-Use `/tsl/software/testing/Phenix/2.3-6249/x86_64/` for the approved shared
-installation. Restrict access according to the institution's licensed user group.
+Use `/tsl/software/testing/Phenix/2.3.6249/x86_64/` for the approved shared
+installation. The site version uses dots because the generated loader parses
+hyphens as name/version separators; upstream remains 2.3-6249. Restrict access according to the institution's licensed user group.
 On **software23**, load Apptainer and use the scratch cache/temp paths documented
 in the [adding guide](../ADDING_NEW_CONTAINER_GUIDE.md#4-pull-and-run-on-the-hpc).
 Pull the private image using `--docker-login` and its exact digest into
-`x86_64/phenix.sif`. The actual image URI/digest remains pending a successful build
-and private delivery configuration; there is no published Phenix image yet.
+`x86_64/phenix.sif`. Private delivery must be resolved before deployment. Do not
+use the package from the failed publication as the shared release.
 
 After the SIF is present, download the small launcher files directly (no HPC
 Git checkout is needed). Replace `RECIPE_COMMIT` with the full commit recorded
 for the successful build:
 
 ```bash
-install_dir=/tsl/software/testing/Phenix/2.3-6249/x86_64
+install_dir=/tsl/software/testing/Phenix/2.3.6249/x86_64
 staging=$(mktemp -d "/tsl/scratch/$USER/phenix-launcher.XXXXXX")
 recipe=RECIPE_COMMIT
 base="https://raw.githubusercontent.com/georgedeeks/bio-containers/$recipe/phenix"
@@ -109,14 +121,14 @@ aliases pointing elsewhere. The launcher preserves argument boundaries and the
 program's exit status. Users only need access to the deployed SIF, not registry
 or Phenix download credentials.
 
-Register `Phenix-2.3-6249` using the site's `create-software-testing-wrapper` or
+Register `Phenix-2.3.6249` using the site's `create-software-testing-wrapper` or
 the documented `create-tsl-testing-wrapper` alternative. Preserve its generated
 loader, metadata, header/footer and `source hpccore-5`. In the application-specific
 loader section, add:
 
 ```bash
 ml load apptainer || return 1
-export PATH="/tsl/software/testing/Phenix/2.3-6249/x86_64/bin:$PATH"
+export PATH="/tsl/software/testing/Phenix/2.3.6249/x86_64/bin:$PATH"
 ```
 
 Follow the [tested wrapper notes](../references/tsl-software-wrappers.md),
@@ -127,7 +139,7 @@ required. Host-loader changes do not require a container rebuild.
 Users then run:
 
 ```bash
-source /tsl/software/testing/bin/Phenix-2.3-6249
+source /tsl/software/testing/bin/Phenix-2.3.6249
 phenix-cli --check-install
 # In a Slurm allocation, from a writable /tsl or /hpc-home project directory:
 phenix.resolve_cryo_em half_map_1.mrc half_map_2.mrc seq_file=sequence.fasta
@@ -148,11 +160,21 @@ missing `rc_preload.so` mount exclusion only when that host file is absent.
 - Passed: official installer download; constructor embedded payload MD5 and
   exact length checks; SHA256 recorded for future downloads.
 - Passed: Python AST parsing, Bash syntax checks and workflow YAML parsing.
-- Pending: actual installation, offline library/refinement smoke test, arbitrary
-  UID/read-only test, image digest, compute-node CPU/mount test and small analysis.
-- Proposed smoke test: generate crystallographic reflections with cctbx, round-trip
+- Passed on 2026-12-02: actual Linux x86-64 installation and offline checks during
+  the build and as arbitrary UID 10001 with a read-only image and no network.
+  [Actions run 46948858949](https://github.com/georgedeeks/bio-containers/actions/runs/46948858949)
+  failed subsequently at its package-visibility check, not the installation test.
+- Smoke test passed: generate crystallographic reflections with cctbx, round-trip
   a four-atom model through mmtbx/iotbx, import `phenix.programs.resolve_cryo_em`,
   and start `phenix.resolve_cryo_em --show-defaults`.
+- Failed publication record: recipe `eb2d9563f429c6758eaa5d7bd5df32a31844f3f4`,
+  image digest `sha256:bb94d8e1e302b0d0695c08ac9c5d180e7b48da4be60a5123c41dd7abbc3afa25`.
+  This records the incident, not an approved deployment reference. The version
+  and latest tags were not pushed because the privacy check stopped the workflow.
+- Passed: user removed the original public package; authenticated lookup returned
+  HTTP 404 on 2026-12-02.
+- Pending: private delivery,
+  SIF conversion, compute-node CPU/mount test and requester analysis.
 - Before a full workload: run a small bundled example from a writable project
   directory inside a CPU Slurm allocation. `phenix-cli phenix.run_example --help`
   lists available examples; choose one suitable for the requester's workflow and
