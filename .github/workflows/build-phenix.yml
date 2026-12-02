@@ -1,0 +1,123 @@
+name: Build Phenix (private image)
+
+on:
+  push:
+    branches: [main, master]
+    paths: ['phenix/**', '.github/workflows/build-phenix.yml']
+  pull_request:
+    branches: [main, master]
+    paths: ['phenix/**', '.github/workflows/build-phenix.yml']
+  workflow_dispatch:
+    inputs:
+      no_cache:
+        description: Reinstall without the build cache
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check Python and Bash syntax
+        run: |
+          python3 -m py_compile phenix/download-installer.py phenix/smoke-test.py phenix/check-package-visibility.py
+          bash -n phenix/container-cli phenix/bin/phenix-cli phenix/install-launcher.sh phenix/run.slurm
+
+  build:
+    # Fork PRs receive syntax checks only: no licensed installer or credentials.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    needs: syntax
+    # Set this repository variable to a suitable approved larger Linux x86_64
+    # runner if the default runner cannot satisfy the disk-space check.
+    runs-on: ${{ vars.PHENIX_BUILD_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: write
+    env:
+      TOOL_NAME: phenix
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check build space
+        run: |
+          python3 - <<'PY'
+          import shutil
+          free = shutil.disk_usage('.').free / 1024**3
+          if free < 30:
+              raise SystemExit(f'{free:.1f} GiB free; use a builder with at least 30 GiB free. No unrelated runner data will be removed.')
+          print(f'Available disk: {free:.1f} GiB')
+          PY
+      - name: Download and verify official installer
+        env:
+          PHENIX_DOWNLOAD_USER: ${{ secrets.PHENIX_DOWNLOAD_USER }}
+          PHENIX_DOWNLOAD_PASSWORD: ${{ secrets.PHENIX_DOWNLOAD_PASSWORD }}
+        run: |
+          test -n "$PHENIX_DOWNLOAD_USER" && test -n "$PHENIX_DOWNLOAD_PASSWORD" || {
+            echo 'Configure the Phenix download secrets before running the container build.' >&2
+            exit 1
+          }
+          python3 phenix/download-installer.py
+      - name: Set image name
+        id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${TOOL_NAME}" >> "$GITHUB_OUTPUT"
+      - name: Build and load for testing
+        env:
+          IMAGE_NAME: ${{ steps.image.outputs.name }}
+          NO_CACHE: ${{ inputs.no_cache == true }}
+        run: |
+          # Use the daemon's builder to avoid a second large image store/export.
+          # No exported cache: it would contain licensed software.
+          options=()
+          if [[ "$NO_CACHE" == true ]]; then options+=(--no-cache); fi
+          docker build --platform linux/amd64 --pull "${options[@]}" \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --tag "${IMAGE_NAME}:sha-${GITHUB_SHA}" \
+            --tag "${IMAGE_NAME}:2.3-6249" --tag "${IMAGE_NAME}:latest" phenix
+      - name: Test without network, root privileges or writable image
+        env:
+          IMAGE_NAME: ${{ steps.image.outputs.name }}
+        run: |
+          docker run --rm --network none --read-only --user 10001:10001 \
+            --tmpfs /tmp:rw,exec,size=1g --workdir /tmp --env HOME=/tmp \
+            "${IMAGE_NAME}:sha-${GITHUB_SHA}"
+      - name: Check destination is private or new
+        if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 phenix/check-package-visibility.py --allow-missing
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish privately and record exact image
+        if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE_NAME: ${{ steps.image.outputs.name }}
+        run: |
+          docker push "${IMAGE_NAME}:sha-${GITHUB_SHA}"
+          python3 phenix/check-package-visibility.py
+          docker push "${IMAGE_NAME}:2.3-6249"
+          docker push "${IMAGE_NAME}:latest"
+          image_ref=$(docker image inspect "${IMAGE_NAME}:sha-${GITHUB_SHA}" --format '{{index .RepoDigests 0}}')
+          {
+            echo '## Private Phenix image — offline installation checks passed'
+            echo
+            echo 'Do not make this package public. HPC workload testing remains pending.'
+            echo
+            echo '```bash'
+            echo "apptainer pull --docker-login phenix-2.3-6249.sif docker://${image_ref}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

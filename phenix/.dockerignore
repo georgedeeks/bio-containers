@@ -1,0 +1,7 @@
+*
+!Dockerfile
+!installer/
+!installer/Phenix-2.3-6249-Linux-x86_64.sh
+!installer/SHA256SUMS
+!container-cli
+!smoke-test.py

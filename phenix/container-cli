@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -eo pipefail
+prefix="${PHENIX_INSTALL:-/opt/phenix-2.3-6249}"
+if [[ ! -r "$prefix/phenix_env.sh" ]]; then
+    printf 'Missing Phenix environment: %s/phenix_env.sh\n' "$prefix" >&2
+    exit 2
+fi
+# Upstream environment scripts may reference unset variables.
+# shellcheck disable=SC1091
+source "$prefix/phenix_env.sh"
+set -u
+if (( $# == 0 )); then
+    printf 'Usage: phenix-cli PROGRAM [arguments...] | --check-install\n' >&2
+    exit 2
+fi
+if [[ "$1" == --check-install ]]; then
+    [[ $# == 1 ]] || exit 2
+    exec phenix.python /opt/container-info/phenix-smoke-test.py
+fi
+case "$1" in
+    phenix.*|mmtbx.*|iotbx.*|cctbx.*|phaser) exec "$@" ;;
+    *) printf 'Specify a Phenix CLI program, e.g. phenix.refine.\n' >&2; exit 2 ;;
+esac

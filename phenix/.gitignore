@@ -1,0 +1,5 @@
+installer/
+*.sif
+*.tar
+*.partial
+__pycache__/

@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Install in Phenix/2.3-6249/x86_64/bin, beside ../phenix.sif.
+set -euo pipefail
+program=$(basename -- "$0")
+[[ "$program" == phenix-cli ]] || set -- "$program" "$@"
+install_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+sif="$install_dir/phenix.sif"
+[[ -r "$sif" ]] || { printf 'Cannot read %s\n' "$sif" >&2; exit 2; }
+command -v apptainer >/dev/null || { printf 'Load Apptainer first: ml load apptainer\n' >&2; exit 2; }
+(( $# )) || { printf 'Usage: phenix-cli PROGRAM [arguments...] | --check-install\n' >&2; exit 2; }
+
+scratch="/tsl/scratch/${USER:?USER is unset}/phenix"
+mkdir -p "$scratch/tmp" "$scratch/cache/matplotlib"
+job_tmp=$(mktemp -d "$scratch/tmp/${SLURM_JOB_ID:-shell}.XXXXXX")
+trap 'rm -rf -- "$job_tmp"' EXIT
+export APPTAINERENV_TMPDIR="$job_tmp"
+export APPTAINERENV_XDG_CACHE_HOME="$scratch/cache"
+export APPTAINERENV_MPLCONFIGDIR="$scratch/cache/matplotlib"
+# Phenix nproc controls processes independently; avoid multiplying each worker's
+# BLAS/OpenMP threads. Set nproc explicitly for commands that support it.
+export APPTAINERENV_OMP_NUM_THREADS=1
+export APPTAINERENV_OPENBLAS_NUM_THREADS=1
+export APPTAINERENV_MKL_NUM_THREADS=1
+container=(apptainer exec --cleanenv --no-eval --pwd "$PWD")
+if [[ ! -e /usr/local/lib64/rc_preload.so ]]; then
+    container+=(--no-mount /usr/local/lib64/rc_preload.so)
+fi
+"${container[@]}" "$sif" phenix-cli "$@"
