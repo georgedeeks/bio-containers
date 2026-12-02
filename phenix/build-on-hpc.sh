@@ -4,7 +4,7 @@
 set -euo pipefail
 source_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 installer=${1:?Pass the absolute path to the verified Phenix installer}
-output=${2:-/tsl/software/testing/Phenix/2.3.6249/x86_64/phenix.sif}
+output=${2:-/tsl/software/testing/phenix/2.3.6249/x86_64/phenix.sif}
 [[ $(hostname -s) == software23 ]] || { echo 'Run this TSL build on software23.' >&2; exit 2; }
 [[ "$installer" == /* && -r "$installer" && "$output" == /tsl/* && -d "$(dirname "$output")" && ! -e "$output" ]] || {
     echo 'Use a readable absolute installer path and a new SIF path in an existing directory under /tsl.' >&2

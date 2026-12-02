@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install in Phenix/2.3.6249/x86_64/bin, beside ../phenix.sif.
+# Install in phenix/2.3.6249/x86_64/bin, beside ../phenix.sif.
 set -euo pipefail
 program=$(basename -- "$0")
 [[ "$program" == phenix-cli ]] || set -- "$program" "$@"

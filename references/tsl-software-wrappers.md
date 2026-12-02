@@ -12,7 +12,7 @@ The creator also writes `hpcdata.db` in the version directory for the site catal
 
 The site template inspected on 2026-12-02 splits loader names on hyphens. Use dots
 in the site version when an upstream version contains a hyphen (for example,
-`Phenix-2.3.6249` for upstream `2.3-6249`), keeping the installation path and loader
+`phenix-2.3.6249` for upstream `2.3-6249`), keeping the installation path and loader
 consistent. Preserve the template's parsing rather than changing its protected header.
 
 Load the site wrapper **before** enabling `set -euo pipefail` in a job script.

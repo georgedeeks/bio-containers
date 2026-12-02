@@ -6,15 +6,15 @@ on `t384n6` (job `25564567`, 1 CPU, 4 GiB RAM). Kun's own script integration and
 real-data analysis remain with her.
 
 ```bash
-source /tsl/software/testing/bin/Phenix-2.3.6249
+source phenix-2.3.6249
 # Within a Slurm job:
 phenix.resolve_cryo_em half_map_1.mrc half_map_2.mrc seq_file=sequence.fasta
 phenix.python your_script.py
 ```
 
 The installed example is
-`/tsl/software/testing/Phenix/2.3.6249/x86_64/examples/run.slurm`.
-The SIF is `/tsl/software/testing/Phenix/2.3.6249/x86_64/phenix.sif`
+`/tsl/software/testing/phenix/2.3.6249/x86_64/examples/run.slurm`.
+The SIF is `/tsl/software/testing/phenix/2.3.6249/x86_64/phenix.sif`
 (5,308,973,056 bytes, about 4.94 GiB), with SHA256:
 
 ```text
@@ -140,7 +140,7 @@ The local Mac could not build: Docker's engine was not running and only about
 
 ## Shared TSL deployment
 
-Use `/tsl/software/testing/Phenix/2.3.6249/x86_64/` for the approved shared
+Use `/tsl/software/testing/phenix/2.3.6249/x86_64/` for the approved shared
 installation. The site version uses dots because the generated loader parses
 hyphens as name/version separators; upstream remains 2.3-6249. Restrict access according to the institution's licensed user group.
 On **software23**, load Apptainer and use the scratch cache/temp paths documented
@@ -153,7 +153,7 @@ Git checkout is needed). Replace `RECIPE_COMMIT` with the full commit recorded
 for the successful build:
 
 ```bash
-install_dir=/tsl/software/testing/Phenix/2.3.6249/x86_64
+install_dir=/tsl/software/testing/phenix/2.3.6249/x86_64
 staging=$(mktemp -d "/tsl/scratch/$USER/phenix-launcher.XXXXXX")
 recipe=RECIPE_COMMIT
 base="https://raw.githubusercontent.com/georgedeeks/bio-containers/$recipe/phenix"
@@ -169,14 +169,14 @@ aliases pointing elsewhere. The launcher preserves argument boundaries and the
 program's exit status. Users only need access to the deployed SIF, not registry
 or Phenix download credentials.
 
-Register `Phenix-2.3.6249` using the site's `create-software-testing-wrapper` or
+Register `phenix-2.3.6249` using the site's `create-software-testing-wrapper` or
 the documented `create-tsl-testing-wrapper` alternative. Preserve its generated
 loader, metadata, header/footer and `source hpccore-5`. In the application-specific
 loader section, add:
 
 ```bash
 ml load apptainer || return 1
-export PATH="/tsl/software/testing/Phenix/2.3.6249/x86_64/bin:$PATH"
+export PATH="/tsl/software/testing/phenix/2.3.6249/x86_64/bin:$PATH"
 ```
 
 Follow the [tested wrapper notes](../references/tsl-software-wrappers.md),
@@ -187,7 +187,7 @@ required. Host-loader changes do not require a container rebuild.
 Users then run:
 
 ```bash
-source /tsl/software/testing/bin/Phenix-2.3.6249
+source phenix-2.3.6249
 phenix-cli --check-install
 # In a Slurm allocation, from a writable /tsl or /hpc-home project directory:
 phenix.resolve_cryo_em half_map_1.mrc half_map_2.mrc seq_file=sequence.fasta
@@ -234,6 +234,11 @@ missing `rc_preload.so` mount exclusion only when that host file is absent.
   numerical/model I/O smoke test, Python import, direct CLI alias and visibility
   of `/tsl/software/testing` and `/hpc-home`. The main smoke command took 29.445 s;
   Python reported 3.11.18. The job returned exit 0.
+- Passed after the lowercase path correction: Slurm job `25565661` on `t384n6`
+  loaded with `source phenix-2.3.6249`, resolved the commands under
+  `/tsl/software/testing/phenix/2.3.6249/x86_64/bin`, and passed Python import and
+  `resolve_cryo_em` CLI startup. The directory rename preserved the SIF inode,
+  size and contents; its recorded checksum remains unchanged.
 - Corrected: first job `25564553` stopped in the site header with exit 141 before
   Phenix started. The job example now sources the loader before strict Bash flags;
   the rerun above passed. No protected site code or image rebuild was needed.
