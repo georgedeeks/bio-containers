@@ -1,12 +1,28 @@
 # Phenix 2.3-6249 — CPU command-line installation for TSL
 
-Status: **CI installation checks passed; private delivery and HPC deployment in progress**.
-The original registry package was removed after an unexpected public upload;
-authenticated lookup confirmed removal on 2026-12-02. An empty marker in a new
-package also became public, so the new privacy guard stopped before downloading
-Phenix. Delivery now uses the verified private repository
-`georgedeeks/phenix-private-build`, with no registry upload.
-No HPC deployment or sample analysis has passed yet.
+Status: **installed — ready for requester testing** (2026-12-02).
+The shared SIF, site loader, CLI and Python environment passed a CPU Slurm check
+on `t384n6` (job `25564567`, 1 CPU, 4 GiB RAM). Kun's own script integration and
+real-data analysis remain with her.
+
+```bash
+source /tsl/software/testing/bin/Phenix-2.3.6249
+# Within a Slurm job:
+phenix.resolve_cryo_em half_map_1.mrc half_map_2.mrc seq_file=sequence.fasta
+phenix.python your_script.py
+```
+
+The installed example is
+`/tsl/software/testing/Phenix/2.3.6249/x86_64/examples/run.slurm`.
+The SIF is `/tsl/software/testing/Phenix/2.3.6249/x86_64/phenix.sif`
+(5,308,973,056 bytes, about 4.94 GiB), with SHA256:
+
+```text
+bcf5f4c5a88c7b169c2302b751d458998e24256cfa8fd91cde7334e95eabca74
+```
+
+The checksum is also stored beside the SIF in `phenix.sif.sha256`; build logs,
+recipe files and the successful Slurm log are in `x86_64/build-info/`.
 
 ## Scope and requirements
 
@@ -24,9 +40,9 @@ components; these are retained, but graphical operation is not configured/tested
 | Installation | Upstream prebuilt installer, batch mode `-b -m -p /opt/phenix-2.3-6249`; `-m` skips desktop shortcuts |
 | Runtime entry | `phenix-cli PROGRAM [arguments...]`, sourcing the vendor's `phenix_env.sh`; examples: `phenix.resolve_cryo_em` and `phenix.python script.py` |
 | Base | Same digest-pinned Linux Miniforge base as the repository template; Phenix supplies its own environment rather than using the base Python |
-| CPU flags | x86-64 installer confirmed; exact instruction-set baseline is not stated on the release page and remains unverified on TSL CPUs |
+| CPU flags | x86-64 installer confirmed; exact instruction-set baseline is not stated on the release page. CPU startup/numerical checks passed on software23 and `tsl-short` node `t384n6`; other CPU types were not tested |
 | GPU / MPI | The selected release page says CUDA installers are for `phenix.aquaref`, and other programs do not use GPUs. This installation targets one-node CPU jobs; no MPI integration is configured |
-| Disk | Installer's own installation-space check requires 18,684,327 KiB (about 17.8 GiB). General upstream documentation estimates 15 GB installed and 25 GB temporary space. Reserve at least 30 GiB free on the build machine when using the Docker daemon builder (50 GiB is preferable) for installer, installation, layers and test image; actual image size is not yet measured |
+| Disk | Installer's own installation-space check requires 18,684,327 KiB (about 17.8 GiB). General upstream documentation estimates 15 GB installed and 25 GB temporary space. Reserve at least 30 GiB free on the build machine when using the Docker daemon builder (50 GiB is preferable) for installer, installation, layers and test image; the deployed SIF is 4.94 GiB. The software23 build helper requires 50 GiB free for staging |
 | CPU / RAM | Workload-dependent. Example requests 1 CPU and 16 GB RAM, not a measured requirement. The basic density-modification workflow defaults to one process; model-building options can cost substantially more. Set `nproc` from Slurm and keep multiprocessing within one allocation |
 | Data / network | No external databases needed for the proposed smoke test. Real workflows may need reference structures, maps or optional dependencies: stage them on software23 before jobs, since compute nodes have no internet |
 | Licence | Installer grants internal non-commercial research use and prohibits third-party redistribution. Keep installer, images and build caches restricted to authorised institutional use; retain the vendor notices. Shared hardware alone does not authorise use by other institutions or for commercial work |
@@ -67,49 +83,70 @@ The installer is a read-only BuildKit context mount and is not retained in a fin
 image layer. The application itself remains licensed software. Never export its
 build cache or image as a public artifact.
 
+### Build directly on software23
+
+This is the deployment route used for TSL. The source files are small and public;
+the licensed installer and resulting SIF remain on authorised HPC storage.
+Download the files from a pinned recipe commit, then run the helper:
+
+```bash
+ml load apptainer
+stage=$(mktemp -d "/tsl/scratch/$USER/phenix-source.XXXXXX")
+recipe=RECIPE_COMMIT
+base="https://raw.githubusercontent.com/georgedeeks/bio-containers/$recipe/phenix"
+for file in Dockerfile build-on-hpc.sh download-installer.py installer.sha256 container-cli smoke-test.py; do
+    curl --fail --location "$base/$file" -o "$stage/$file"
+done
+python3 "$stage/download-installer.py"
+bash "$stage/build-on-hpc.sh" "$stage/installer/Phenix-2.3-6249-Linux-x86_64.sh"
+```
+
+`build-on-hpc.sh` requires software23, Apptainer, a new SIF destination under
+`/tsl`, and at least 50 GiB free in node-local `/tmp`. The script imports the pinned
+base into a writable sandbox, verifies and installs Phenix, runs the smoke test,
+then packs it directly with `mksquashfs` and Apptainer SIF tools using two
+compression threads, and checks that SIF before
+copying it to shared storage. It records the SIF checksum and retains its task
+build directory for inspection. Direct packing avoids an extra full filesystem copy by `apptainer build`. The
+installed container does not contain the installer or download credentials. Runtime uses no writable sandbox.
+
+The older 5 GB `/tmp` note did not describe software23's current storage: a live
+check on 2026-12-02 found a separate 512 GB filesystem with 487 GB free. Do not
+assume other nodes share this capacity. Shared scratch remains suitable for the
+installer and user job files, but unpacking the base there was slow; the stopped
+attempt was replaced by a node-local build. See the cluster profile for scope.
+
+### Optional private CI build
+
 The workflow retains path triggers, manual runs, `linux/amd64` and offline,
 read-only, arbitrary-UID testing. The public recipe repository runs syntax checks
-only. Licensed builds run in the separate **private** repository
-`georgedeeks/phenix-private-build`; both the job condition and an authenticated
-repository visibility check guard the download. Visibility is rechecked before
-uploading the compressed Docker archive as a private Actions artifact, retained
-for one day. No image or cache is published to GHCR. Keep the delivery repository
-private and restrict its readers to authorised users.
+only. Licensed CI builds require a private repository and recheck visibility
+before download and artifact upload. Artifacts expire after one day; no images
+or caches are published to GHCR. The private repository
+`georgedeeks/phenix-private-build` was verified private, but its default runner had
+only 12 GiB free and stopped at the 30 GiB space check before downloading Phenix.
+A larger approved runner would be needed for that optional route.
 
-The artifact includes `SHA256SUMS`, the immutable Docker image ID and build commit.
-Transfer it to authorised HPC storage and verify its checksum before converting
-the archive to SIF. Retain the final SIF and its checksum on persistent storage;
-the short-lived delivery artifact is not the installed release.
-
-The first GHCR publication failed its post-upload privacy check. The replacement
-empty-marker experiment also returned public visibility and stopped before the
-installer download. The cause of this account's package visibility behaviour
-remains unknown; no licensed content was uploaded in that experiment.
+The original GHCR upload unexpectedly created a public package, which the user
+removed; an authenticated lookup confirmed HTTP 404. A subsequent empty-marker
+experiment also returned public visibility, and the improved guard stopped
+before downloading Phenix. No licensed content was uploaded in that experiment.
+The cause remains unknown. Both vendor secrets were removed from the public
+repository, and the task's temporary registry login on software23 was removed.
+Do not restore registry publication for this licensed installation.
 
 The local Mac could not build: Docker's engine was not running and only about
 15 GB was free before downloading, below the installer/build requirements.
 
-## Shared TSL deployment (after successful build)
+## Shared TSL deployment
 
 Use `/tsl/software/testing/Phenix/2.3.6249/x86_64/` for the approved shared
 installation. The site version uses dots because the generated loader parses
 hyphens as name/version separators; upstream remains 2.3-6249. Restrict access according to the institution's licensed user group.
 On **software23**, load Apptainer and use the scratch cache/temp paths documented
 in the [adding guide](../ADDING_NEW_CONTAINER_GUIDE.md#4-pull-and-run-on-the-hpc).
-After securely transferring the private delivery artifact onto software23:
-
-```bash
-# From the directory containing the extracted artifact files:
-sha256sum --check SHA256SUMS
-export APPTAINER_TMPDIR="/tsl/scratch/$USER/phenix-apptainer-tmp"
-export APPTAINER_DISABLE_CACHE=true
-mkdir -p "$APPTAINER_TMPDIR"
-apptainer build /tsl/software/testing/Phenix/2.3.6249/x86_64/phenix.sif \
-  "docker-archive:$PWD/phenix-2.3-6249.docker.tar.gz"
-```
-
-This uses the documented Docker archive import and does not require registry
-credentials or a Docker daemon on the HPC. Conversion remains pending.
+Build the SIF with the helper above. No registry credentials or Docker daemon are
+needed on the HPC. The final image path is `x86_64/phenix.sif`.
 
 After the SIF is present, download the small launcher files directly (no HPC
 Git checkout is needed). Replace `RECIPE_COMMIT` with the full commit recorded
@@ -184,12 +221,31 @@ missing `rc_preload.so` mount exclusion only when that host file is absent.
   and latest tags were not pushed because the privacy check stopped the workflow.
 - Passed: user removed the original public package; authenticated lookup returned
   HTTP 404 on 2026-12-02.
-- Pending: private delivery,
-  SIF conversion, compute-node CPU/mount test and requester analysis.
+- Passed: verified installer download on software23 and writable sandbox/default
+  TSL mount test.
+- Passed on software23: local installation and final SIF smoke tests. The
+  SquashFS contains 469,172 files and uses gzip compression with two threads.
+- Passed: anonymous access to the deleted original GHCR package returned HTTP 403.
+- Passed: shared SIF copy compared byte-for-byte with the local tested image;
+  its SHA256 matched after copying. Launchers and the site loader/catalogue were
+  installed through `create-tsl-testing-wrapper`, preserving `hpccore-5` and the
+  site header/footer.
+- Passed: Slurm job `25564567` on `t384n6`, `tsl-short`, 1 CPU and 4 GiB RAM:
+  numerical/model I/O smoke test, Python import, direct CLI alias and visibility
+  of `/tsl/software/testing` and `/hpc-home`. The main smoke command took 29.445 s;
+  Python reported 3.11.18. The job returned exit 0.
+- Corrected: first job `25564553` stopped in the site header with exit 141 before
+  Phenix started. The job example now sources the loader before strict Bash flags;
+  the rerun above passed. No protected site code or image rebuild was needed.
+- Non-fatal: Apptainer reports the existing `~/.apptainer/remote.yaml` mode as 700
+  instead of 600. Commands succeeded despite that site-storage warning; persistent
+  permission behaviour was not repaired. Shared paths retain site-inherited ACLs.
+  Access from a different user's account has not been tested.
+- Pending with the requester: her import/calling code and real-data cryo-EM analysis.
 - Before a full workload: run a small bundled example from a writable project
   directory inside a CPU Slurm allocation. `phenix-cli phenix.run_example --help`
   lists available examples; choose one suitable for the requester's workflow and
-  check its output/exit status. No real analysis has been run in this preparation.
+  check its output/exit status. No real-data analysis was run during installation.
 
 ## Sources
 
@@ -201,3 +257,5 @@ missing `rc_preload.so` mount exclusion only when that host file is absent.
 - [Bundled examples](https://phenix-online.org/documentation/faqs/index.html)
 
 - [ResolveCryoEM inputs and multiprocessing](https://phenix-online.org/documentation/reference/resolve_cryo_em.html)
+- [Apptainer writable sandboxes and SIF builds](https://apptainer.org/docs/user/1.4/build_a_container.html)
+- [Apptainer SIF data objects](https://apptainer.org/docs/user/1.4/cli/apptainer_sif_add.html)

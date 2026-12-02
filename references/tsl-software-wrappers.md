@@ -15,6 +15,13 @@ in the site version when an upstream version contains a hyphen (for example,
 `Phenix-2.3.6249` for upstream `2.3-6249`), keeping the installation path and loader
 consistent. Preserve the template's parsing rather than changing its protected header.
 
+Load the site wrapper **before** enabling `set -euo pipefail` in a job script.
+The header reads unset variables and detects CPUs with `cat /proc/cpuinfo | head`
+pipelines. A Phenix Slurm check on 2026-12-02 exited 141 (SIGPIPE) with `-e` and
+`pipefail` already enabled, before the application started. Use
+`source /tsl/software/testing/bin/NAME-VERSION || exit $?`, then enable the job's
+strict flags. Do not edit the protected site header to accommodate strict mode.
+
 The [BindCraft2 instructions](../bindcraft2/README.md#install-the-tsl-command-launcher) contain the concrete tested layout and app-specific section. A successful creator verification confirms sourcing of the initial template; test the application command after editing that section too.
 
 ## Creator fixes to retain
@@ -51,4 +58,8 @@ install -m 775 "$HOME/my-software-wrapper/bin/create-tsl-testing-wrapper" \
 
 Update that project's README to describe system-Python SQLite, local database staging, progress messages and bounded verification. Its older claim that it loads an EasyBuild SQLite module or skips metadata when SQLite is absent is stale: the reviewed version fails clearly if system Python SQLite is unavailable. Verification failure keeps created files and returns status 2. Keep the documented source/deployment paths above.
 
-The container repo does not have direct access to the HPC creator checkout. Its source/deployment equality and README update must be confirmed there; the working BindCraft2 installation does not need recreating.
+The creator remains in its separate HPC checkout. On 2026-12-02, an authenticated
+HPC session confirmed that its source and the shared deployed command matched
+with `cmp`. That check did not verify the separate project's README. No creator
+implementation change was needed for the Phenix installation; the working
+BindCraft2 installation does not need recreating.

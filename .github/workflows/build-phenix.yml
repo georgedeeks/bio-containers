@@ -29,7 +29,7 @@ jobs:
       - name: Check Python and Bash syntax
         run: |
           python3 -m py_compile phenix/download-installer.py phenix/smoke-test.py
-          bash -n phenix/container-cli phenix/bin/phenix-cli phenix/install-launcher.sh phenix/run.slurm
+          bash -n phenix/container-cli phenix/bin/phenix-cli phenix/install-launcher.sh phenix/build-on-hpc.sh phenix/run.slurm
 
   build:
     # The public recipe repository only runs syntax checks. Licensed builds and

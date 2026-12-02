@@ -56,7 +56,7 @@ Pushes to `main` or `master` trigger the workflow when one of its watched paths 
 
 For an unchanged tool, select its workflow under GitHub **Actions → Run workflow**. Choose the default branch to publish, or another branch to test only. Do not add dummy comments to force rebuilds. Manual runs can disable the build cache when diagnosing a cached installation.
 
-After the first successful publication, check the package's visibility. GHCR packages start private. For anonymous pulls, make that specific package public in its package settings; a public Git repository does not automatically make its image public. Otherwise use the authenticated pull below.
+Verify the package's actual visibility. GitHub documents private visibility as the default, but Phenix publication on this account returned public visibility on 2026-12-02, including an empty-marker check. Restricted software needs verified access controls **before** uploading its contents; the [Phenix procedure](phenix/README.md) builds locally on the HPC instead. For software authorised for public distribution, a public package allows anonymous pulls. Otherwise use the authenticated pull below.
 
 ### Keep the exact image
 
@@ -75,7 +75,7 @@ export APPTAINER_CACHEDIR="/tsl/scratch/$USER/apptainer-cache"
 mkdir -p "$APPTAINER_TMPDIR" "$APPTAINER_CACHEDIR"
 ```
 
-Set cache/temp paths **before** pulling: `/tmp` is only 5 GB. Pull once on software23, then reuse the SIF in jobs. Set `tool` to the image name and `owner` to the repository owner's lowercase GitHub name:
+Set cache/temp paths **before** pulling. Earlier notes reported a 5 GB `/tmp`, but a 2026-12-02 check found 512 GB on software23; do not assume that capacity on other nodes. Scratch is the portable default. A software23-local build can use a task directory under `/tmp` after checking current free space, then copy the completed SIF to persistent `/tsl` storage. Pull once on software23, then reuse the SIF in jobs. Set `tool` to the image name and `owner` to the repository owner's lowercase GitHub name:
 
 ```bash
 tool=samtools
