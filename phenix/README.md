@@ -1,11 +1,12 @@
 # Phenix 2.3-6249 — CPU command-line installation for TSL
 
-Status: **CI installation checks passed; deployment paused for package privacy**.
-The 2026-12-02 build and offline startup tests passed, but the post-upload check
-found the original GHCR package was public. The user removed it and an authenticated
-lookup returned 404 on 2026-12-02. A new `phenix-cpu` destination will be verified
-with an empty marker before uploading licensed content. No HPC deployment or
-sample analysis has passed.
+Status: **CI installation checks passed; private delivery and HPC deployment in progress**.
+The original registry package was removed after an unexpected public upload;
+authenticated lookup confirmed removal on 2026-12-02. An empty marker in a new
+package also became public, so the new privacy guard stopped before downloading
+Phenix. Delivery now uses the verified private repository
+`georgedeeks/phenix-private-build`, with no registry upload.
+No HPC deployment or sample analysis has passed yet.
 
 ## Scope and requirements
 
@@ -66,26 +67,25 @@ The installer is a read-only BuildKit context mount and is not retained in a fin
 image layer. The application itself remains licensed software. Never export its
 build cache or image as a public artifact.
 
-The workflow adapts `templates/workflow.yml.tmpl`, retaining path triggers,
-manual runs, `linux/amd64` and an offline, read-only, arbitrary-UID test. It is
-configured to require an **existing, verified private GHCR package** before
-downloading/building on a publishing run, and rechecks immediately before upload
-and after the first push. Missing, inaccessible and non-private packages fail
-closed. Do not upload licensed content to bootstrap a new package: first establish
-and verify a private destination using an unlicensed placeholder. For the first
-manual run, select `initialize_destination`: this uploads only an empty scratch
-image, then checks the destination before downloading the installer. If that
-check fails, no licensed image is built or uploaded. The package name is
-`ghcr.io/georgedeeks/phenix-cpu`. The original
-workflow relied on the documented private default; its post-upload check caught
-a public package on 2026-12-02. The cause has not been established. No build
-caches or image artifacts are exported. Fork PRs receive syntax checks only,
-not a container test. Downloads use repository secrets. If the default runner
-has insufficient space, `PHENIX_BUILD_RUNNER` can select an approved larger Linux
-x86-64 runner. The workflow stops rather than deleting unrelated data.
+The workflow retains path triggers, manual runs, `linux/amd64` and offline,
+read-only, arbitrary-UID testing. The public recipe repository runs syntax checks
+only. Licensed builds run in the separate **private** repository
+`georgedeeks/phenix-private-build`; both the job condition and an authenticated
+repository visibility check guard the download. Visibility is rechecked before
+uploading the compressed Docker archive as a private Actions artifact, retained
+for one day. No image or cache is published to GHCR. Keep the delivery repository
+private and restrict its readers to authorised users.
 
-Use the exact image digest from the successful workflow summary. Never make the
-Phenix GHCR package public, even though the recipe repository is public.
+The artifact includes `SHA256SUMS`, the immutable Docker image ID and build commit.
+Transfer it to authorised HPC storage and verify its checksum before converting
+the archive to SIF. Retain the final SIF and its checksum on persistent storage;
+the short-lived delivery artifact is not the installed release.
+
+The first GHCR publication failed its post-upload privacy check. The replacement
+empty-marker experiment also returned public visibility and stopped before the
+installer download. The cause of this account's package visibility behaviour
+remains unknown; no licensed content was uploaded in that experiment.
+
 The local Mac could not build: Docker's engine was not running and only about
 15 GB was free before downloading, below the installer/build requirements.
 
@@ -96,9 +96,20 @@ installation. The site version uses dots because the generated loader parses
 hyphens as name/version separators; upstream remains 2.3-6249. Restrict access according to the institution's licensed user group.
 On **software23**, load Apptainer and use the scratch cache/temp paths documented
 in the [adding guide](../ADDING_NEW_CONTAINER_GUIDE.md#4-pull-and-run-on-the-hpc).
-Pull the private image using `--docker-login` and its exact digest into
-`x86_64/phenix.sif`. Private delivery must be resolved before deployment. Do not
-use the package from the failed publication as the shared release.
+After securely transferring the private delivery artifact onto software23:
+
+```bash
+# From the directory containing the extracted artifact files:
+sha256sum --check SHA256SUMS
+export APPTAINER_TMPDIR="/tsl/scratch/$USER/phenix-apptainer-tmp"
+export APPTAINER_DISABLE_CACHE=true
+mkdir -p "$APPTAINER_TMPDIR"
+apptainer build /tsl/software/testing/Phenix/2.3.6249/x86_64/phenix.sif \
+  "docker-archive:$PWD/phenix-2.3-6249.docker.tar.gz"
+```
+
+This uses the documented Docker archive import and does not require registry
+credentials or a Docker daemon on the HPC. Conversion remains pending.
 
 After the SIF is present, download the small launcher files directly (no HPC
 Git checkout is needed). Replace `RECIPE_COMMIT` with the full commit recorded

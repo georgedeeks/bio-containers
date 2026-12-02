@@ -10,6 +10,11 @@ Recorded from the user's creator source, site template and successful HPC output
 
 The creator also writes `hpcdata.db` in the version directory for the site catalogue. Give new entries a useful description and categories, preferably with `--desc` and `--categories` to avoid empty interactive answers. An existing empty description is a catalogue tidying task, not an application failure; do not use `--force` merely to fix metadata, because it also replaces the loader.
 
+The site template inspected on 2026-12-02 splits loader names on hyphens. Use dots
+in the site version when an upstream version contains a hyphen (for example,
+`Phenix-2.3.6249` for upstream `2.3-6249`), keeping the installation path and loader
+consistent. Preserve the template's parsing rather than changing its protected header.
+
 The [BindCraft2 instructions](../bindcraft2/README.md#install-the-tsl-command-launcher) contain the concrete tested layout and app-specific section. A successful creator verification confirms sourcing of the initial template; test the application command after editing that section too.
 
 ## Creator fixes to retain

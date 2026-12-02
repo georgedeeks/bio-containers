@@ -17,6 +17,7 @@ First compiled 2026-10-13 from the user’s [TSL HPC specifications](obsidian://
 | Property | Evidence and current value |
 | --- | --- |
 | Cluster | TSL / NBI shared HPC; `hpc.tsl.ac.uk` and `slurm.nbi.ac.uk` are recorded as login aliases (older notes) |
+| SSH route | Checked 2026-12-02: `ssh deeks@hpc.nbi.ac.uk` over the user's VPN reached submission node `sub03`; from there, `ssh software23` reached the download node. This session used password-authenticated SSH with multiplexed connections; no password was stored in repository files |
 | CPU architecture | x86_64; tested node Intel Xeon E5-2630 v4 / Broadwell with AVX2 (checked). Mixed Intel/AMD cluster (older notes); do not extrapolate this CPU to every partition |
 | Operating system / kernel | AlmaLinux 9.8 (checked); kernel 5.14.0-687.54.1.el9_8 on GPU nodes; Slurm 23.02.8 (checked via `scontrol`, 2026-10-13) |
 | Container runtime | Prefer **`ml load apptainer` → Apptainer 1.4.5** (checked; module `apptainer/1.4.5-2` successfully started the existing AF3 image for Python/package inspection). Default Singularity is 3.8.7; after loading the module, `singularity` also resolves to Apptainer |
