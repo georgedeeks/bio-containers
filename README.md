@@ -28,6 +28,12 @@ The default template targets **Linux x86_64 CPUs**. For GPU software, adapt the 
 
 ## Add a tool
 
+Quick start in Codex: **`Use $tsl-hpc-install to install URL for shared TSL use on the HPC.`**
+The [installation skill](skills/tsl-hpc-install/SKILL.md) routes to this repo's
+maintained instructions. If the skill is not listed, ask Codex to read that file
+and install the URL. Its source lives here; on this Mac it is linked from
+`~/.codex/skills/tsl-hpc-install` so edits stay in sync.
+
 For hands-on cluster installation, use the [TSL deployment runbook](references/tsl-hpc-deployment.md): SSH session reuse, file transfer, local restricted builds, shared loaders and Slurm verification, based on the completed Phenix installation.
 
 Read the [short adding guide](ADDING_NEW_CONTAINER_GUIDE.md). A small generator creates the correctly named Dockerfile, workflow, and tool notes:

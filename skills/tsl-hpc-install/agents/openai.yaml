@@ -1,0 +1,4 @@
+interface:
+  display_name: "TSL HPC Install"
+  short_description: "Install shared software on the TSL/NBI HPC"
+  default_prompt: "Use $tsl-hpc-install to install this software URL for shared TSL use on the HPC."

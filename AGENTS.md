@@ -8,6 +8,8 @@ For GPU installs, the user's agreed scope is a reasonable best-effort installati
 
 For SSH authentication, transferring recipes, building a restricted container on software23, or deploying shared commands, read [the proven TSL deployment runbook](references/tsl-hpc-deployment.md) before trying a new route. It records working commands and failed approaches from the Phenix installation.
 
+For restricted software or user-required privacy, apply the runbook's [private-delivery prerequisites](references/tsl-hpc-deployment.md#private-delivery-is-a-prerequisite-for-restricted-uploads) before uploading images, caches or artifacts. The generic publishing template does not enforce private visibility.
+
 When asked to add or update software:
 
 1. Read `README.md`, `ADDING_NEW_CONTAINER_GUIDE.md`, and `HPC_COMPATIBILITY.md`. Reuse confirmed cluster facts; update the profile when the user supplies new information. On TSL prefer `ml load apptainer`, use software23 for downloads, keep data under `/hpc-home` or `/tsl`, and avoid user `--bind` mounts. Preserve each source's checked/older/unverified status.

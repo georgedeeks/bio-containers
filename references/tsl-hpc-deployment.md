@@ -37,6 +37,36 @@ See [wrapper maintenance](tsl-software-wrappers.md) for the template details.
 route and support scope are settled. Phenix's agreed scope was CPU CLI and its
 bundled Python; the requester owns script integration and real-data analysis.
 
+### Private delivery is a prerequisite for restricted uploads
+
+For licensed/restricted software or an installation the user requires to remain
+private, establish the delivery route **before uploading software, build layers,
+caches or artifacts**. A private source repository, successful registry login or
+`packages: write` permission does not establish GHCR package privacy. The generic
+workflow template publishes images and exports build caches; it is not a private
+delivery template.
+
+- Prefer the proven software23 build and shared SIF route for Phenix; its workflow
+  deliberately has no GHCR publication. Keep that restriction.
+- For another tool requiring private registry delivery, require an authenticated
+  check of the exact destination package returning `private` before each content
+  upload. Put the check in the workflow before publication; recheck afterward as
+  a detection measure. A post-upload check alone cannot prevent exposure.
+- A missing package, failed lookup, insufficient token scope or unexpected
+  visibility is **unverified**, not permission to upload. Use the local route or
+  resolve private provisioning separately without restricted content. Keep any
+  exported caches/artifacts within an independently verified private boundary.
+- Private CI artifacts require verified repository privacy before downloading
+  restricted content and before uploading artifacts, as in the Phenix workflow.
+
+GitHub documents that GHCR visibility is separate from repository access
+inheritance and that public packages cannot be changed back to private. Package
+settings expose visibility; organization Settings → Packages → Package Creation
+also lets administrators restrict allowed creation visibilities. These controls
+and preflight checks do not prevent a privileged administrator changing settings
+later. [GitHub visibility documentation](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility)
+(checked 2026-12-03).
+
 ## 2. Reuse interactive SSH authentication
 
 The working route was Mac over VPN → `deeks@hpc.nbi.ac.uk` → `software23`.
