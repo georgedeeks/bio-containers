@@ -252,6 +252,9 @@ missing `rc_preload.so` mount exclusion only when that host file is absent.
   lists available examples; choose one suitable for the requester's workflow and
   check its output/exit status. No real-data analysis was run during installation.
 
+For the reusable SSH, transfer, deployment and troubleshooting commands recovered
+from this installation, see the [TSL deployment runbook](../references/tsl-hpc-deployment.md).
+
 ## Sources
 
 - [Official download page](https://phenix-online.org/download)

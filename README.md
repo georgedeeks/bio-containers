@@ -28,6 +28,8 @@ The default template targets **Linux x86_64 CPUs**. For GPU software, adapt the 
 
 ## Add a tool
 
+For hands-on cluster installation, use the [TSL deployment runbook](references/tsl-hpc-deployment.md): SSH session reuse, file transfer, local restricted builds, shared loaders and Slurm verification, based on the completed Phenix installation.
+
 Read the [short adding guide](ADDING_NEW_CONTAINER_GUIDE.md). A small generator creates the correctly named Dockerfile, workflow, and tool notes:
 
 ```bash

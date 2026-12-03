@@ -6,6 +6,8 @@ The priority is a working HPC tool quickly. Keep one folder/image/workflow per t
 
 For GPU installs, the user's agreed scope is a reasonable best-effort installation: check the documented hardware/driver requirements, build the image, and run useful checks that do not require a GPU. Hand actual GPU workload testing to the requester. GPU queue availability is not a delivery gate, and the installer should not be asked to obtain an allocation merely to complete this process. Accept reported successful use of existing site software as evidence without repeatedly reopening its validation.
 
+For SSH authentication, transferring recipes, building a restricted container on software23, or deploying shared commands, read [the proven TSL deployment runbook](references/tsl-hpc-deployment.md) before trying a new route. It records working commands and failed approaches from the Phenix installation.
+
 When asked to add or update software:
 
 1. Read `README.md`, `ADDING_NEW_CONTAINER_GUIDE.md`, and `HPC_COMPATIBILITY.md`. Reuse confirmed cluster facts; update the profile when the user supplies new information. On TSL prefer `ml load apptainer`, use software23 for downloads, keep data under `/hpc-home` or `/tsl`, and avoid user `--bind` mounts. Preserve each source's checked/older/unverified status.
